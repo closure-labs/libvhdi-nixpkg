@@ -1,82 +1,27 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
 # Development Guide
 
-## Setup
+Run from the checkout root.
 
 ```bash
-git clone https://codeberg.org/NiXOA/libvhdi.git
-cd libvhdi
-nix develop
+nix develop --no-write-lock-file
+nix build .#libvhdi --no-write-lock-file
+nix flake check --no-write-lock-file -L
 ```
 
-## Building
+`nix flake check` builds the FUSE 3 package and runs a fixed VHD test. The package
+build also runs upstream tests and verifies `vhdimount` links to FUSE 3.
 
-### Package Build
+## Upstream updates
 
 ```bash
-nix build .#libvhdi
-./result/bin/vhdiinfo -V
+nix develop --no-write-lock-file -c ./update.sh
+nix flake check --no-write-lock-file -L
+git diff -- default.nix
 ```
 
-### FUSE Backend Builds
-
-```bash
-nix build .#libvhdi-fuse2
-nix build .#libvhdi-fuse3
-```
-
-Upstream libvhdi chooses one FUSE backend at configure time. The default
-`libvhdi` output uses FUSE3, while `libvhdi-fuse2` keeps a FUSE2 compatibility
-build available.
-
-### Compatibility Alias Build
-
-```bash
-nix build .#libvhdi-test
-```
-
-## Updating to New Version
-
-1. **Update package metadata from latest upstream tag**:
-   ```bash
-   ./update.sh
-   ```
-   The updater uses Nix's built-in `nix store prefetch-file` to calculate the
-   source hash.
-
-2. **Test both FUSE outputs**:
-   ```bash
-   nix build .#libvhdi-fuse2
-   nix build .#libvhdi-fuse3
-   ```
-
-## Testing
-
-```bash
-nix flake check
-nix build .#libvhdi
-nix build .#libvhdi-fuse2
-nix build .#libvhdi-fuse3
-nix develop .#default -c shellcheck update.sh
-./result/bin/vhdiinfo -V
-./result/bin/vhdimount -V
-```
-
-## Release Process
-
-GitHub Actions runs `.github/workflows/update-check.yml` daily. When a new
-upstream libvhdi tag is detected, the workflow updates `default.nix`, builds and
-checks the package, commits the change, and pushes a matching repository tag.
-
-Manual release steps:
-
-1. Update CHANGELOG.md
-2. Commit changes
-3. Tag release:
-   ```bash
-   VERSION=20251119
-   git tag -fa "$VERSION" -m "Release $VERSION"
-   git tag -fa latest -m "Latest release $VERSION"
-   git push --force origin "$VERSION"
-   git push --force origin latest
-   ```
+The updater selects the newest published date-tagged release with the expected
+source archive, calculates the flat SHA-256 with Nix, and updates the local
+package expression. GitHub Actions performs the same check and validates a
+candidate in its own checkout. Package publication is a separate maintainer
+action.

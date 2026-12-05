@@ -1,60 +1,48 @@
-#!/usr/bin/env nix-shell
-#!nix-shell -i bash -p curl git gnused jq nix
-# shellcheck shell=bash
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
 
 set -euo pipefail
+export LC_ALL=C
+cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-cd "$(dirname "$0")"
+current_version=$(nix eval --raw --no-write-lock-file .#libvhdi.version)
+[[ $current_version =~ ^[0-9]{8}$ ]] || {
+  echo 'The packaged libvhdi version must be a YYYYMMDD release tag.' >&2
+  exit 1
+}
 
-current_version=$(sed -nE 's/^[[:space:]]*version[[:space:]]*=[[:space:]]*"([0-9]{8})";.*/\1/p' default.nix | head -1)
+releases=$(curl --fail --silent --show-error --location --retry 3 --max-time 60 \
+  'https://api.github.com/repos/libyal/libvhdi/releases?per_page=100')
+latest_version=$(jq -er '
+  [ .[] | select(.draft == false) | .tag_name as $tag
+    | select($tag | test("^[0-9]{8}$"))
+    | select(any(.assets[]; .name == "libvhdi-alpha-\($tag).tar.gz"))
+    | $tag
+  ] | max // error("No libvhdi release with the expected source archive")
+' <<<"$releases")
 
-latest_version=$(
-  git ls-remote --tags --refs "https://github.com/libyal/libvhdi.git" \
-    | sed -nE 's#.*refs/tags/([0-9]{8})$#\1#p' \
-    | sort -u \
-    | tail -1
-)
-
-if [ -z "$latest_version" ] || [ "$latest_version" = "null" ]; then
-    echo "Failed to fetch latest version tag from https://github.com/libyal/libvhdi/tags" >&2
-    exit 1
+printf 'Current libvhdi version: %s\nLatest libvhdi version: %s\n' "$current_version" "$latest_version"
+if [[ $latest_version == "$current_version" ]]; then
+  echo 'default.nix is already up to date.'
+  exit 0
+fi
+if [[ $latest_version < $current_version ]]; then
+  echo 'Refusing to downgrade the libvhdi source pin.' >&2
+  exit 1
 fi
 
-if [ -z "$current_version" ]; then
-    echo "Failed to read current version from default.nix" >&2
-    exit 1
-fi
+tarball="https://github.com/libyal/libvhdi/releases/download/$latest_version/libvhdi-alpha-$latest_version.tar.gz"
+prefetch=$(nix store prefetch-file --json --hash-type sha256 "$tarball")
+new_hash=$(jq -er '.hash | select(test("^sha256-[A-Za-z0-9+/]{43}=$"))' <<<"$prefetch")
 
-echo "Current libvhdi version: $current_version"
-echo "Latest libvhdi version: $latest_version"
-
-if [ "$latest_version" = "$current_version" ]; then
-    echo "default.nix is already up to date"
-    exit 0
-fi
-
-tarball_url="https://github.com/libyal/libvhdi/releases/download/${latest_version}/libvhdi-alpha-${latest_version}.tar.gz"
-echo "Checking release tarball: $tarball_url"
-if ! curl -fsIL "$tarball_url" >/dev/null; then
-    echo "Release tarball not found for tag ${latest_version}" >&2
-    exit 1
-fi
-
-echo "Prefetching source hash..."
-prefetch_output=$(nix store prefetch-file --json --no-pretty --hash-type sha256 "$tarball_url")
-new_hash=$(printf '%s\n' "$prefetch_output" | jq -r '.hash // empty')
-
-if [ -z "$new_hash" ]; then
-    echo "Failed to extract source hash from nix store prefetch-file output" >&2
-    echo "$prefetch_output" >&2
-    exit 1
-fi
-
-echo "New source hash: $new_hash"
-
-sed -i -E "s/(^[[:space:]]*version[[:space:]]*=[[:space:]]*\")[0-9]{8}(\";.*)/\1$latest_version\2/" default.nix
-sed -i -E "s|(^[[:space:]]*hash[[:space:]]*=[[:space:]]*\")sha256-[^\"]*(\";.*)|\1$new_hash\2|" default.nix
-
-echo "Updated default.nix:"
-echo "  version: $latest_version"
-echo "  hash: $new_hash"
+temporary=$(mktemp .default.nix.XXXXXX)
+trap 'rm -f -- "$temporary"' EXIT
+sed -E \
+  -e "s/(^[[:space:]]*version = \")[0-9]{8}(\";)/\1$latest_version\2/" \
+  -e "s|(^[[:space:]]*hash = \")sha256-[^\"]*(\";)|\1$new_hash\2|" \
+  default.nix >"$temporary"
+grep -Fq "version = \"$latest_version\";" "$temporary"
+grep -Fq "hash = \"$new_hash\";" "$temporary"
+chmod --reference=default.nix "$temporary"
+mv -- "$temporary" default.nix
+printf 'Updated libvhdi to %s (%s).\n' "$latest_version" "$new_hash"

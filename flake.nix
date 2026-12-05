@@ -1,84 +1,42 @@
 # SPDX-License-Identifier: Apache-2.0
 {
-  description = "libvhdi - Library and tools to access VHD/VHDX image format";
+  description = "libvhdi library and tools for VHD and VHDX disk images";
 
-  inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
-  };
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
 
   outputs =
     { self, nixpkgs }:
     let
-      systems = [
-        "x86_64-linux"
-      ];
-      forAllSystems = nixpkgs.lib.genAttrs systems;
+      forAllSystems = nixpkgs.lib.genAttrs [ "x86_64-linux" ];
     in
     {
       packages = forAllSystems (
         system:
         let
-          pkgs = nixpkgs.legacyPackages.${system};
-          libvhdiFuse2 = pkgs.callPackage ./default.nix {
-            fuseBackend = "fuse2";
-          };
-          libvhdiFuse3 = pkgs.callPackage ./default.nix {
-            fuseBackend = "fuse3";
-          };
+          libvhdi = nixpkgs.legacyPackages.${system}.callPackage ./default.nix { };
         in
         {
-          libvhdi = libvhdiFuse3;
-          default = libvhdiFuse3;
-          libvhdi-fuse2 = libvhdiFuse2;
-          libvhdi-fuse3 = libvhdiFuse3;
-          # Alias kept for compatibility with previous test naming.
-          libvhdi-test = libvhdiFuse3;
+          inherit libvhdi;
+          default = libvhdi;
+          libvhdi-fuse3 = libvhdi;
+          libvhdi-test = libvhdi;
         }
       );
 
-      devShells = forAllSystems (
-        system:
-        let
-          pkgs = nixpkgs.legacyPackages.${system};
-        in
-        {
-          default = pkgs.mkShell {
-            name = "libvhdi-dev";
-            packages = with pkgs; [
-              nixpkgs-fmt
-              nixpkgs-review
-              ripgrep
-              shellcheck
-              git
-              jq
-            ];
-            shellHook = ''
-              echo "libvhdi development shell"
-              echo "=============================="
-              echo ""
-              echo "Available packages:"
-              echo "  - libvhdi"
-              echo "  - libvhdi-fuse2"
-              echo "  - libvhdi-fuse3"
-              echo "  - libvhdi-test"
-              echo ""
-              echo "Useful commands:"
-              echo "  nix build .#libvhdi"
-              echo "  nix build .#libvhdi-fuse2"
-              echo "  nix build .#libvhdi-fuse3"
-              echo "  nix flake check"
-              echo ""
-              echo "Update package metadata:"
-              echo "  ./update.sh"
-            '';
-          };
-        }
-      );
-
-      # Checks for CI
       checks = forAllSystems (system: {
-        libvhdi-fuse2 = self.packages.${system}.libvhdi-fuse2;
-        libvhdi-fuse3 = self.packages.${system}.libvhdi-fuse3;
+        inherit (self.packages.${system}) libvhdi-fuse3;
+        fixed-vhd = self.packages.${system}.libvhdi.tests.fixed-vhd;
+      });
+
+      devShells = forAllSystems (system: {
+        default = nixpkgs.legacyPackages.${system}.mkShell {
+          packages = with nixpkgs.legacyPackages.${system}; [
+            curl
+            jq
+            nixfmt
+            shellcheck
+          ];
+        };
       });
     };
 }

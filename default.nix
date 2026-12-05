@@ -1,65 +1,31 @@
 # SPDX-License-Identifier: Apache-2.0
-# libvhdi Package - Library and tools to access Virtual Hard Disk (VHD) image format
-# Provides vhdimount (FUSE-based VHD mounter) and vhdiinfo utilities.
-#
-# This file is structured for nixpkgs submission.
-# When submitting to nixpkgs, it will be placed at:
-# pkgs/by-name/li/libvhdi/package.nix
-
-{ lib
-, stdenv
-, fetchurl
-, autoreconfHook
-, pkg-config
-, fuse
-, fuse3
-, fuseBackend ? "fuse3"
-, zlib
-,
+{
+  lib,
+  stdenv,
+  fetchurl,
+  autoconf,
+  fuse3,
+  pkg-config,
+  zlib,
+  runCommandCC,
+  python3,
+  nix-update-script,
 }:
 
-let
-  validFuseBackends = [
-    "fuse2"
-    "fuse3"
-  ];
-  fusePackage =
-    if fuseBackend == "fuse2" then
-      fuse
-    else
-      fuse3;
-  expectedFuseLibrary =
-    if fuseBackend == "fuse2" then
-      "libfuse.so"
-    else
-      "libfuse3.so";
-  unexpectedFuseLibrary =
-    if fuseBackend == "fuse2" then
-      "libfuse3.so"
-    else
-      "libfuse.so";
-in
-assert lib.assertMsg (lib.elem fuseBackend validFuseBackends)
-  "libvhdi: fuseBackend must be one of: ${lib.concatStringsSep ", " validFuseBackends}";
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "libvhdi";
-  version = "20251119";
+  version = "20260901";
 
   src = fetchurl {
-    url = "https://github.com/libyal/libvhdi/releases/download/${version}/libvhdi-alpha-${version}.tar.gz";
-    hash = "sha256-AmzEHlBr70M5mQkKd3UZo8tHFRDcNS+kTWhnz2oOeZA=";
+    url = "https://github.com/libyal/libvhdi/releases/download/${finalAttrs.version}/libvhdi-alpha-${finalAttrs.version}.tar.gz";
+    hash = "sha256-tcbxC5S96luQL8dKmE8K5MKbm7JPgbYxjFs41gu6JPI=";
   };
 
-  nativeBuildInputs = [
-    autoreconfHook
-    pkg-config
-  ];
-
+  strictDeps = true;
+  nativeBuildInputs = [ pkg-config ];
   buildInputs = [
-    # Upstream supports FUSE2 and FUSE3 as alternative configure-time backends.
-    # Keep one FUSE generation in each derivation so autodetection is explicit.
-    fusePackage
-    zlib # Compression support
+    fuse3
+    zlib
   ];
 
   configureFlags = [
@@ -71,27 +37,21 @@ stdenv.mkDerivation rec {
 
   enableParallelBuilding = true;
   doCheck = true;
-  doInstallCheck = true;
-
+  nativeCheckInputs = [ autoconf ];
   preCheck = ''
     patchShebangs tests
   '';
 
+  doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
 
-    test -f "$out/lib/libvhdi.so"
-    test -f "$out/bin/vhdiinfo"
-    test -f "$out/bin/vhdimount"
-
     "$out/bin/vhdiinfo" -V
     "$out/bin/vhdimount" -V
-
-    vhdimount_deps="$(ldd "$out/bin/vhdimount")"
-    printf '%s\n' "$vhdimount_deps"
-    printf '%s\n' "$vhdimount_deps" | grep -q "${expectedFuseLibrary}"
-    if printf '%s\n' "$vhdimount_deps" | grep -q "${unexpectedFuseLibrary}"; then
-      echo "vhdimount linked unexpected FUSE backend: ${unexpectedFuseLibrary}" >&2
+    readelf -d "$out/bin/vhdimount" > vhdimount.dynamic
+    grep -F 'Shared library: [libfuse3.so.' vhdimount.dynamic
+    if grep -Fq 'Shared library: [libfuse.so.' vhdimount.dynamic; then
+      echo 'vhdimount unexpectedly links to FUSE 2' >&2
       exit 1
     fi
 
@@ -99,28 +59,44 @@ stdenv.mkDerivation rec {
   '';
 
   passthru = {
-    inherit fuseBackend;
+    fuseBackend = "fuse3";
+    updateScript = nix-update-script { };
+    tests.fixed-vhd =
+      runCommandCC "libvhdi-test-fixed-vhd"
+        {
+          nativeBuildInputs = [
+            pkg-config
+            python3
+          ];
+          buildInputs = [ finalAttrs.finalPackage ];
+        }
+        ''
+          python3 ${./tests/make-fixed-vhd.py} fixture.vhd
+          ${lib.getExe finalAttrs.finalPackage} fixture.vhd > vhdiinfo.txt
+          grep -E 'Disk type[[:space:]]*:[[:space:]]*Fixed$' vhdiinfo.txt
+
+          $CC -Wall -Wextra -Werror $(pkg-config --cflags libvhdi) \
+            ${./tests/read-vhd.c} -o read-vhd $(pkg-config --libs libvhdi)
+          ./read-vhd fixture.vhd
+          touch "$out"
+        '';
   };
 
-  meta = with lib; {
-    description = "Library and tools to access the Virtual Hard Disk (VHD) image format";
-    longDescription = ''
-      libvhdi provides:
-      - vhdiinfo: Display information about VHD/VHDX files
-      - vhdimount: FUSE-based tool to mount VHD/VHDX as a filesystem
-
-      Used by Xen Orchestra for backup restore and disk inspection operations.
-      This package supports both VHD (Virtual Hard Disk) and VHDX (Virtual Hard Disk v2) formats.
-    '';
+  meta = {
+    description = "Library and tools to access VHD and VHDX images";
     homepage = "https://github.com/libyal/libvhdi";
-    license = licenses.lgpl3Plus;
-    platforms = platforms.linux;
+    changelog = "https://github.com/libyal/libvhdi/releases/tag/${finalAttrs.version}";
+    license = lib.licenses.lgpl3Plus;
     maintainers = [
       {
         name = "Dale Morgan";
         email = "mail@dalemorgan.us";
         github = "declarative-dale";
+        githubId = 52590374;
       }
     ];
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "vhdiinfo";
+    pkgConfigModules = [ "libvhdi" ];
   };
-}
+})

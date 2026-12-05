@@ -8,15 +8,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
-### Added
-- Added explicit `libvhdi-fuse2` and `libvhdi-fuse3` flake outputs so both
-  upstream FUSE backends are built as real variants.
-- Added install checks that verify `vhdimount` links the selected FUSE backend.
-
-### Changed
-- Kept `libvhdi` as the FUSE3 default and documented FUSE2 compatibility through
-  the `libvhdi-fuse2` output.
-- Updated CI and update automation to build and inspect both FUSE variants.
+- Update libvhdi to 20260901 and pin the official source archive.
+- Use FUSE 3 for all package outputs. Keep `libvhdi-fuse3` and `libvhdi-test`
+  as aliases for the default package.
+- Add a real VHD read test using the installed CLI and shared library.
+- Scope CI to read-only source validation and build checks.
 
 ## [20251119] - 2026-02-27
 
