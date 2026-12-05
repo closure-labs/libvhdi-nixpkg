@@ -27,7 +27,7 @@ jobs:
           github-token: ''
       - name: Check Nix and shell formatting
         run: |
-          nix develop --no-write-lock-file -c nixfmt --check default.nix flake.nix
-          nix develop --no-write-lock-file -c shellcheck update.sh
+          nix develop --no-write-lock-file path:. -c nixfmt --check default.nix flake.nix
+          nix develop --no-write-lock-file path:. -c shellcheck update.sh
       - name: Build libvhdi and run the image read test
-        run: nix flake check --no-write-lock-file -L
+        run: nix flake check --no-write-lock-file -L path:.

@@ -9,9 +9,12 @@ archived [original repository](https://github.com/declarative-dale/libvhdi-nixpk
 ## Build and use
 
 ```bash
-nix build .#libvhdi
+nix build 'path:.#libvhdi'
 ./result/bin/vhdiinfo my-disk.vhd
 ```
+
+Use `path:` with this checkout so Nix can evaluate its files directly. The
+Closure Labs repository uses SHA-256 Git, which some Nix Git fetchers cannot read.
 
 The flake provides `libvhdi` and `default` on `x86_64-linux`. The
 `libvhdi-fuse3` and `libvhdi-test` aliases select the same package. The
@@ -20,8 +23,8 @@ standalone package uses FUSE 3 and omits the optional Python bindings.
 ## Develop
 
 ```bash
-nix flake check --no-write-lock-file -L
-nix develop --no-write-lock-file -c ./update.sh
+nix flake check --no-write-lock-file -L path:.
+nix develop --no-write-lock-file path:. -c ./update.sh
 ```
 
 The checks include the upstream suite, a FUSE 3 linkage check, and a test that

@@ -5,7 +5,7 @@ set -euo pipefail
 export LC_ALL=C
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
-current_version=$(nix eval --raw --no-write-lock-file .#libvhdi.version)
+current_version=$(nix eval --raw --no-write-lock-file 'path:.#libvhdi.version')
 [[ $current_version =~ ^[0-9]{8}$ ]] || {
   echo 'The packaged libvhdi version must be a YYYYMMDD release tag.' >&2
   exit 1

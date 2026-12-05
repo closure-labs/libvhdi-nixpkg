@@ -4,9 +4,9 @@
 Run from the checkout root.
 
 ```bash
-nix develop --no-write-lock-file
-nix build .#libvhdi --no-write-lock-file
-nix flake check --no-write-lock-file -L
+nix develop --no-write-lock-file path:.
+nix build 'path:.#libvhdi' --no-write-lock-file
+nix flake check --no-write-lock-file -L path:.
 ```
 
 `nix flake check` builds the FUSE 3 package and runs a fixed VHD test. The package
@@ -15,8 +15,8 @@ build also runs upstream tests and verifies `vhdimount` links to FUSE 3.
 ## Upstream updates
 
 ```bash
-nix develop --no-write-lock-file -c ./update.sh
-nix flake check --no-write-lock-file -L
+nix develop --no-write-lock-file path:. -c ./update.sh
+nix flake check --no-write-lock-file -L path:.
 git diff -- default.nix
 ```
 

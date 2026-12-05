@@ -25,9 +25,9 @@ jobs:
           github-token: ''
       - name: Check the upstream release and test any update
         run: |
-          nix develop --no-write-lock-file -c bash ./update.sh
+          nix develop --no-write-lock-file path:. -c bash ./update.sh
           if ! git diff --quiet -- default.nix; then
-            nix flake check --no-write-lock-file -L
-            version=$(nix eval --raw --no-write-lock-file .#libvhdi.version)
+            nix flake check --no-write-lock-file -L path:.
+            version=$(nix eval --raw --no-write-lock-file 'path:.#libvhdi.version')
             printf 'Validated libvhdi %s. Review the source change before publishing.\n' "$version" >> "$GITHUB_STEP_SUMMARY"
           fi
