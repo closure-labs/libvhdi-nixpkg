@@ -16,6 +16,13 @@ nix build 'path:.#libvhdi'
 Use `path:` with this checkout so Nix can evaluate its files directly. The
 Closure Labs repository uses SHA-256 Git, which some Nix Git fetchers cannot read.
 
+To build from GitHub or use this repository as a flake input, use `tarball+`
+with an archive URL pinned to the full commit ID.
+
+```bash
+nix build 'tarball+https://github.com/closure-labs/libvhdi-nixpkg/archive/6f5f89b610309139ce1a2cfec5ce83cbbe2d5045e3ca8f351e712be4dab417cd.tar.gz#libvhdi'
+```
+
 The flake provides `libvhdi` and `default` on `x86_64-linux`. The
 `libvhdi-fuse3` and `libvhdi-test` aliases select the same package. The
 standalone package uses FUSE 3 and omits the optional Python bindings.
