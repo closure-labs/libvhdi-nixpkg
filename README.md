@@ -6,6 +6,10 @@ VHDX disk images. The package supplies `vhdiinfo` for image inspection and
 `vhdimount` for read-only access through FUSE 3. This checkout continues the
 archived [original repository](https://github.com/declarative-dale/libvhdi-nixpkg).
 
+This repository maintains and tests libvhdi independently. The
+[XO package](https://github.com/closure-labs/xo-nixpkg) consumes a pinned
+archive of this repository. Submission to Nixpkgs is deferred.
+
 ## Build and use
 
 ```bash
@@ -40,7 +44,7 @@ library. Updates verify the official release archive and write its pinned hash
 to `default.nix` for review.
 
 - [Development guide](docs/development.md)
-- [Nixpkgs submission guide](docs/nixpkgs-submission.md)
+- [Nixpkgs compatibility and future submission](docs/nixpkgs-submission.md)
 
 The packaging is licensed under [Apache 2.0](LICENSE). The upstream library is
 LGPL-3.0-or-later.

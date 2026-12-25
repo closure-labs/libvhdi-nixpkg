@@ -6,7 +6,6 @@
   autoconf,
   fuse3,
   pkg-config,
-  zlib,
   runCommandCC,
   python3,
   nix-update-script,
@@ -23,16 +22,29 @@ stdenv.mkDerivation (finalAttrs: {
 
   strictDeps = true;
   nativeBuildInputs = [ pkg-config ];
-  buildInputs = [
-    fuse3
-    zlib
-  ];
+  buildInputs = [ fuse3 ];
 
   configureFlags = [
     "--enable-python=no"
     "--with-libfuse=yes"
     "--enable-multi-threading-support"
     "--enable-wide-character-type"
+
+    # Upstream uses "no" to select the copies in the release tarball
+    # without probing for external libyal packages.
+    "--with-libcerror=no"
+    "--with-libcthreads=no"
+    "--with-libcdata=no"
+    "--with-libclocale=no"
+    "--with-libcnotify=no"
+    "--with-libcsplit=no"
+    "--with-libuna=no"
+    "--with-libcfile=no"
+    "--with-libcpath=no"
+    "--with-libbfio=no"
+    "--with-libfcache=no"
+    "--with-libfdata=no"
+    "--with-libfguid=no"
   ];
 
   enableParallelBuilding = true;
@@ -40,6 +52,8 @@ stdenv.mkDerivation (finalAttrs: {
   nativeCheckInputs = [ autoconf ];
   preCheck = ''
     patchShebangs tests
+    # Autotest runs each suite serially unless given its own job count.
+    export TESTSUITEFLAGS="-j$((NIX_BUILD_CORES < 4 ? NIX_BUILD_CORES : 4))"
   '';
 
   doInstallCheck = true;
