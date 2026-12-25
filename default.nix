@@ -75,6 +75,21 @@ stdenv.mkDerivation (finalAttrs: {
   passthru = {
     fuseBackend = "fuse3";
     updateScript = nix-update-script { };
+    tests.vhdx-boundary =
+      runCommandCC "libvhdi-test-vhdx-boundary"
+        {
+          nativeBuildInputs = [
+            pkg-config
+            python3
+          ];
+          buildInputs = [ finalAttrs.finalPackage ];
+        }
+        ''
+          $CC -Wall -Wextra -Werror $(pkg-config --cflags libvhdi) \
+            ${./tests/read-vhdx.c} -o read-vhdx $(pkg-config --libs libvhdi)
+          python3 ${./tests/vhdx-boundary.py} ./read-vhdx
+          touch "$out"
+        '';
     tests.fixed-vhd =
       runCommandCC "libvhdi-test-fixed-vhd"
         {

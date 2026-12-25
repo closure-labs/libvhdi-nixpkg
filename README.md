@@ -10,6 +10,11 @@ This repository maintains and tests libvhdi independently. The
 [XO package](https://github.com/closure-labs/xo-nixpkg) consumes a pinned
 archive of this repository. Submission to Nixpkgs is deferred.
 
+**Fixed VHDX warning for libvhdi 20260901.** Reads at and beyond a sector
+bitmap boundary can silently return incorrect data. See the
+[regression test and release gate](docs/development.md#fixed-vhdx-regression-and-release-proposals)
+before relying on fixed VHDX restores.
+
 ## Build and use
 
 ```bash
