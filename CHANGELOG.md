@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   as aliases for the default package.
 - Add a real VHD read test using the installed CLI and shared library.
 - Scope CI to read-only source validation and build checks.
+- Remove the unused zlib build input, skip external probes for bundled libyal
+  libraries and run Autotest with up to four workers.
 
 ## [20251119] - 2026-02-27
 

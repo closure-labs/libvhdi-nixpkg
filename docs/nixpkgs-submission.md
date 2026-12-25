@@ -1,11 +1,18 @@
 <!-- SPDX-License-Identifier: Apache-2.0 -->
-# Nixpkgs Submission Guide
+# Nixpkgs compatibility
 
-The standalone expression and the fixed VHD test serve as the basis for a
-proposal to `pkgs/by-name/li/libvhdi`. In a Nixpkgs checkout, use a registered
-maintainer entry and include both files from `tests/` alongside the derivation.
-Validate the package and the installed library consumer against current
-Nixpkgs before submission.
+Maintain the derivation, source hash and fixed VHD tests in this standalone
+repository. Run the [development checks](development.md) here. The
+[XO package](https://github.com/closure-labs/xo-nixpkg) pins a reviewed
+archive and supplies its own Nixpkgs revision through the shared input.
+Validate the package with that revision when updating the XO pin.
+
+## Future submission
+
+Submission to Nixpkgs is deferred. Neither package depends on that submission.
+If maintainers revisit it, include both files from `tests/` alongside the
+derivation in `pkgs/by-name/li/libvhdi` and use a registered maintainer entry.
+Validate the package and the installed library consumer in a Nixpkgs checkout.
 
 ```bash
 nix-build -A libvhdi -A libvhdi.tests.fixed-vhd --no-out-link
