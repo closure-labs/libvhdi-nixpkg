@@ -23,10 +23,21 @@
         }
       );
 
-      checks = forAllSystems (system: {
-        inherit (self.packages.${system}) libvhdi-fuse3;
-        fixed-vhd = self.packages.${system}.libvhdi.tests.fixed-vhd;
-      });
+      checks = forAllSystems (
+        system:
+        let
+          inherit (self.packages.${system}) libvhdi;
+        in
+        {
+          inherit (self.packages.${system}) libvhdi-fuse3;
+          inherit (libvhdi.tests) fixed-vhd;
+        }
+        # libyal/libvhdi#24 is reproduced on the original pin. Require the
+        # regression test for each subsequent release, even for manual updates.
+        // nixpkgs.lib.optionalAttrs (libvhdi.version != "20260901") {
+          inherit (libvhdi.tests) vhdx-boundary;
+        }
+      );
 
       devShells = forAllSystems (system: {
         default = nixpkgs.legacyPackages.${system}.mkShell {

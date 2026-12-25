@@ -25,6 +25,8 @@ jobs:
           extra-args: --determinate
           source-tag: v3.24.1
           github-token: ''
+      - name: Check release gates and failed-update rollback
+        run: python3 tests/test_upstream.py
       - name: Check Nix and shell formatting
         run: |
           nix develop --no-write-lock-file path:. -c nixfmt --check default.nix flake.nix
